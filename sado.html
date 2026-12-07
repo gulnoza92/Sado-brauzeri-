@@ -1,0 +1,1172 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sado — bepul ovoz laboratoriyasi</title>
+<meta name="description" content="Matnni ovozga, ovozni matnga aylantiradigan bepul kichik ilova. API kalit va server kerak emas.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&family=Unbounded:wght@500;700&display=swap">
+<style>
+/* ---------- Ranglar: har bir rangning bitta vazifasi bor ---------- */
+:root{
+  --ground:#EDF0F6; --surface:#FFFFFF; --ink:#1B2250; --ink-2:#4A5282; --line:rgba(27,34,80,.16);
+  --turq:#0E7F90; --turq-ink:#FFFFFF;            /* harakat tugmalari */
+  --anor:#B8234A; --anor-ink:#FFFFFF;            /* mikrofon yoniq, xatolar */
+  --hl-sent:#FBEBC2; --hl-word:#F2B632; --hl-word-ink:#1B2250;  /* o'qilayotgan joy */
+  --note-info:#DDF0F3; --note-warn:#FBEBC2; --note-err:#F9DDE4;
+  --code-bg:#141938; --code-ink:#E6E9FA;
+  --band:#1B2250; --band-cotton:#F4F1E6; --band-turq:#2BB5C6; --band-anor:#D8325C; --band-saffron:#F2B632;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ground:#0C0F2C; --surface:#151A42; --ink:#ECEFFC; --ink-2:#AAB1DC; --line:rgba(236,239,252,.2);
+    --turq:#41C3D3; --turq-ink:#06222A; --anor:#F0577A; --anor-ink:#2A0712;
+    --hl-sent:rgba(242,182,50,.24); --hl-word:#F2B632; --hl-word-ink:#1B2250;
+    --note-info:rgba(65,195,211,.16); --note-warn:rgba(242,182,50,.18); --note-err:rgba(240,87,122,.18);
+    --code-bg:#080A22; --code-ink:#E6E9FA; --band:#070920;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0C0F2C; --surface:#151A42; --ink:#ECEFFC; --ink-2:#AAB1DC; --line:rgba(236,239,252,.2);
+  --turq:#41C3D3; --turq-ink:#06222A; --anor:#F0577A; --anor-ink:#2A0712;
+  --hl-sent:rgba(242,182,50,.24); --hl-word:#F2B632; --hl-word-ink:#1B2250;
+  --note-info:rgba(65,195,211,.16); --note-warn:rgba(242,182,50,.18); --note-err:rgba(240,87,122,.18);
+  --code-bg:#080A22; --code-ink:#E6E9FA; --band:#070920;
+  color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+body{
+  margin:0;background:var(--ground);color:var(--ink);
+  font-family:'Onest',system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans',Arial,sans-serif;
+  font-size:16px;line-height:1.5;
+}
+button,select,textarea,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--turq);outline-offset:2px}
+
+/* ---------- Atlas tasmasi: ovoz bor paytda jonlanadi ---------- */
+.band{display:block;width:100%;height:96px;background:var(--band)}
+@media (min-width:640px){.band{height:116px}}
+
+.wrap{max-width:720px;margin:0 auto;padding:22px 16px 56px}
+.head h1{
+  font-family:'Unbounded','Onest',system-ui,sans-serif;font-weight:700;
+  font-size:clamp(40px,11vw,60px);line-height:1;letter-spacing:-.03em;margin:0 0 10px;
+}
+.head p{margin:0;max-width:56ch;color:var(--ink-2)}
+
+/* ---------- Bo'limlar ---------- */
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);margin:26px 0 20px;border-bottom:1px solid var(--line)}
+.tabs button{
+  appearance:none;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;
+  padding:12px 4px;min-height:48px;font-weight:600;font-size:14.5px;line-height:1.25;color:var(--ink-2);cursor:pointer;
+  text-wrap:balance;
+}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--turq)}
+@media (min-width:520px){.tabs button{font-size:16px}}
+
+h2{font-family:'Unbounded','Onest',system-ui,sans-serif;font-weight:500;font-size:18px;line-height:1.3;letter-spacing:-.01em;margin:30px 0 10px}
+h2:first-child{margin-top:4px}
+p{margin:0 0 12px}
+.prose{max-width:62ch}
+
+/* ---------- Til va ovoz ---------- */
+.langs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chip{
+  appearance:none;min-height:42px;padding:0 16px;border-radius:999px;border:1px solid var(--line);
+  background:transparent;font-weight:500;font-size:15px;cursor:pointer;
+}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
+select{
+  appearance:none;-webkit-appearance:none;min-height:42px;border:1px solid var(--line);border-radius:999px;
+  padding:0 38px 0 16px;font-size:16px;cursor:pointer;max-width:100%;
+  background:var(--surface) no-repeat right 14px center/12px 8px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%237A82B4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+select.on{background-color:var(--ink);color:var(--ground);border-color:var(--ink)}
+select.on option{background:var(--surface);color:var(--ink)}
+.field{display:grid;gap:6px;margin-bottom:14px;font-weight:500;font-size:14.5px;color:var(--ink-2)}
+.field select{width:100%;border-radius:12px;min-height:48px;font-weight:400;color:var(--ink)}
+
+/* ---------- Xabarlar ---------- */
+.note{border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:15px;background:var(--note-info)}
+.note.warn{background:var(--note-warn)} .note.err{background:var(--note-err)}
+.note p{margin:0 0 8px} .note p:last-child{margin:0}
+.note label{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer}
+.note input[type=radio]{accent-color:var(--turq);width:20px;height:20px;margin:1px 0 0;flex:none}
+.note small{display:block;color:var(--ink-2);font-size:14px;margin-top:4px}
+
+/* ---------- Matn maydoni va o'qish ko'rinishi ---------- */
+textarea,.reader{
+  display:block;width:100%;min-height:190px;padding:14px;border:1px solid var(--line);border-radius:14px;
+  background:var(--surface);font-size:17px;line-height:1.65;
+}
+textarea{resize:vertical}
+textarea::placeholder{color:var(--ink-2);opacity:.8}
+.reader{white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;max-height:52vh}
+.reader .chunk{border-radius:5px;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background-color .2s}
+.reader .chunk.done{color:var(--ink-2)}
+.reader .chunk.now{background:var(--hl-sent)}
+.reader mark{background:var(--hl-word);color:var(--hl-word-ink);border-radius:4px;padding:1px 2px;margin:0 -2px}
+.under{display:flex;gap:16px;align-items:center;margin:8px 2px 16px;font-size:14px;color:var(--ink-2)}
+.under .sp{flex:1}
+.link{appearance:none;background:none;border:0;padding:6px 0;color:var(--turq);font-weight:600;font-size:14px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+
+/* ---------- Tugmalar ---------- */
+.btn{
+  appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 18px;
+  border-radius:14px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:15.5px;cursor:pointer;
+}
+.btn svg{flex:none}
+.btn:disabled{opacity:.42;cursor:default}
+.btn.primary{background:var(--turq);color:var(--turq-ink);border-color:transparent;border-radius:999px;min-height:54px;font-size:16.5px}
+.transport{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:10px}
+.transport .btn{min-height:54px;padding:0 12px}
+.progress{height:4px;border-radius:4px;background:var(--line);margin:14px 0 22px;overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--hl-word);transition:width .3s}
+
+.sliders{display:grid;gap:14px}
+@media (min-width:620px){.sliders{grid-template-columns:repeat(3,1fr);gap:22px}}
+.slider{display:grid;gap:4px;font-weight:500;font-size:14.5px;color:var(--ink-2)}
+.slider span{display:flex;justify-content:space-between}
+.slider output{color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--turq);cursor:pointer}
+
+/* ---------- Mikrofon ---------- */
+.mic-row{display:flex;gap:18px;align-items:center;margin:6px 0 18px}
+.mic{
+  appearance:none;flex:none;width:88px;height:88px;border-radius:50%;border:0;cursor:pointer;position:relative;
+  background:var(--turq);color:var(--turq-ink);display:grid;place-items:center;
+}
+.mic[aria-pressed="true"]{background:var(--anor);color:var(--anor-ink)}
+.mic[aria-pressed="true"]::after{
+  content:"";position:absolute;inset:-7px;border-radius:50%;border:3px solid var(--anor);opacity:.55;
+  animation:ring 1.4s ease-out infinite;
+}
+@keyframes ring{from{transform:scale(.92);opacity:.7}to{transform:scale(1.18);opacity:0}}
+.mic-row strong{display:block;font-size:17px}
+.mic-row p{margin:2px 0 0;font-size:14.5px;color:var(--ink-2)}
+.interim{min-height:1.5em;margin:8px 2px 14px;color:var(--ink-2);font-style:italic}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+#p-stt textarea{min-height:170px}
+
+/* ---------- Kod ---------- */
+pre{
+  margin:0 0 14px;padding:14px;border-radius:14px;background:var(--code-bg);color:var(--code-ink);
+  font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace;
+  overflow:auto;max-height:340px;-webkit-overflow-scrolling:touch;tab-size:2;
+}
+pre.short{max-height:none}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
+li code,p code{background:var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+.limits{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;max-width:64ch}
+.limits li{min-width:0}
+.limits b{display:block}
+.cmd{display:block;margin:8px 0 6px;padding:10px 12px;border-radius:10px;background:var(--code-bg);color:var(--code-ink);overflow-x:auto;white-space:nowrap;font-size:13px}
+
+footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--ink-2);max-width:62ch}
+
+.toast{
+  position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;pointer-events:none;
+  padding:0 16px calc(18px + env(safe-area-inset-bottom,0px));opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;
+}
+.toast span{background:var(--ink);color:var(--ground);padding:11px 18px;border-radius:999px;font-weight:500;font-size:15px;max-width:100%}
+.toast.on{opacity:1;transform:none}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<canvas id="band" class="band" aria-hidden="true"></canvas>
+
+<div class="wrap">
+  <header class="head">
+    <h1>Sado</h1>
+    <p>Matnni ovozga, ovozni matnga aylantiradi. Brauzerning o‘z nutq dvigatelida ishlaydi: kalit ham, server ham, to‘lov ham kerak emas.</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Bo‘limlar">
+    <button role="tab" id="t-tts" data-tab="tts" aria-controls="p-tts" aria-selected="true">Matndan ovozga</button>
+    <button role="tab" id="t-stt" data-tab="stt" aria-controls="p-stt" aria-selected="false" tabindex="-1">Ovozdan matnga</button>
+    <button role="tab" id="t-dev" data-tab="dev" aria-controls="p-dev" aria-selected="false" tabindex="-1">Loyihaga ulash</button>
+  </div>
+
+  <main>
+    <!-- ================= Matndan ovozga ================= -->
+    <section id="p-tts" role="tabpanel" aria-labelledby="t-tts">
+      <div class="langs" role="group" aria-label="Matn tili">
+        <button class="chip" type="button" data-lang="uz" aria-pressed="true">O‘zbekcha</button>
+        <button class="chip" type="button" data-lang="ru" aria-pressed="false">Русский</button>
+        <button class="chip" type="button" data-lang="en" aria-pressed="false">English</button>
+        <select id="moreLang" aria-label="Boshqa til"><option value="">Boshqa til…</option></select>
+      </div>
+
+      <div id="noTts" class="note err" hidden>
+        <p><b>Bu oynada nutq dvigateli ishlamayapti.</b></p>
+        <p>Sahifani Chrome, Edge yoki Safari brauzerida oching — ovoz o‘sha yerda chiqadi.</p>
+      </div>
+
+      <div id="uzNote" class="note warn" hidden>
+        <p><b>Bu brauzerda o‘zbekcha ovoz topilmadi.</b> <span id="uzNoteLead">Matnni muqobil ovoz o‘qib beradi:</span></p>
+        <label id="fbTrRow"><input type="radio" name="fb" value="tr"> <span>Turkcha ovoz — talaffuzi yaqinroq</span></label>
+        <label id="fbRuRow"><input type="radio" name="fb" value="ru"> <span>Ruscha ovoz — kirillga o‘girib o‘qiydi</span></label>
+        <small>Asl o‘zbekcha ovozlar (Madina, Sardor) kompyuterdagi Microsoft Edge’da bor.</small>
+      </div>
+
+      <div id="noLangVoice" class="note warn" hidden>
+        <p>Bu til uchun qurilmada ovoz topilmadi. Boshqa tilni tanlang yoki sahifani boshqa brauzerda oching.</p>
+      </div>
+
+      <label class="field" id="voiceField">Ovoz
+        <select id="voice"></select>
+      </label>
+
+      <textarea id="text" spellcheck="false" placeholder="Matnni shu yerga yozing yoki joylang…" aria-label="O‘qiladigan matn"></textarea>
+      <div id="reader" class="reader" hidden tabindex="0" aria-label="O‘qilayotgan matn"></div>
+      <div class="under">
+        <span id="count">0 belgi</span><span class="sp"></span>
+        <button class="link" type="button" id="sample">Namuna matn</button>
+        <button class="link" type="button" id="clear">Tozalash</button>
+      </div>
+
+      <div class="transport">
+        <button class="btn primary" type="button" id="play">
+          <svg id="icoPlay" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7 4.2v15.6L20.5 12z" fill="currentColor"/></svg>
+          <svg id="icoPause" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" hidden><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z" fill="currentColor"/></svg>
+          <span id="playLabel">O‘qib berish</span>
+        </button>
+        <button class="btn" type="button" id="stop" disabled>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/></svg>
+          To‘xtatish
+        </button>
+      </div>
+      <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+
+      <div class="sliders">
+        <label class="slider"><span>Tezlik <output id="rateOut">1,0×</output></span>
+          <input type="range" id="rate" min="0.5" max="2" step="0.1" value="1"></label>
+        <label class="slider"><span>Ohang <output id="pitchOut">1,0</output></span>
+          <input type="range" id="pitch" min="0" max="2" step="0.1" value="1"></label>
+        <label class="slider"><span>Balandlik <output id="volOut">100%</output></span>
+          <input type="range" id="vol" min="0" max="1" step="0.05" value="1"></label>
+      </div>
+    </section>
+
+    <!-- ================= Ovozdan matnga ================= -->
+    <section id="p-stt" role="tabpanel" aria-labelledby="t-stt" hidden>
+      <div class="langs" role="group" aria-label="Gapiriladigan til">
+        <button class="chip" type="button" data-stt="uz-UZ" aria-pressed="true">O‘zbekcha</button>
+        <button class="chip" type="button" data-stt="ru-RU" aria-pressed="false">Русский</button>
+        <button class="chip" type="button" data-stt="en-US" aria-pressed="false">English</button>
+        <select id="moreStt" aria-label="Boshqa til">
+          <option value="">Boshqa til…</option>
+          <option value="tr-TR">Türkçe</option>
+          <option value="kk-KZ">Қазақша</option>
+          <option value="ar-SA">العربية</option>
+          <option value="de-DE">Deutsch</option>
+          <option value="fr-FR">Français</option>
+          <option value="zh-CN">中文</option>
+        </select>
+      </div>
+
+      <div id="sttNote" class="note err" hidden></div>
+
+      <div class="mic-row">
+        <button class="mic" type="button" id="mic" aria-pressed="false" aria-label="Yozishni boshlash">
+          <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" stroke="none"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+        </button>
+        <div>
+          <strong id="micLabel">Yozishni boshlash</strong>
+          <p id="micHint">Tugmani bosing va gapiring — aytganlaringiz pastda matnga aylanadi.</p>
+        </div>
+      </div>
+
+      <textarea id="heard" placeholder="Aytganlaringiz shu yerda paydo bo‘ladi…" aria-label="Tanilgan matn"></textarea>
+      <p id="interim" class="interim" aria-live="polite"></p>
+
+      <div class="actions">
+        <button class="btn" type="button" id="copyHeard">Nusxa olish</button>
+        <button class="btn" type="button" id="toTts">Matndan ovozga o‘tkazish</button>
+        <button class="btn" type="button" id="saveHeard" hidden>TXT qilib saqlash</button>
+        <button class="btn" type="button" id="clearHeard">Tozalash</button>
+      </div>
+    </section>
+
+    <!-- ================= Loyihaga ulash ================= -->
+    <section id="p-dev" role="tabpanel" aria-labelledby="t-dev" hidden>
+      <h2>Bitta fayl, kalitsiz</h2>
+      <p class="prose">Sado — brauzerning Web Speech API’si ustiga yozilgan kichik modul. Ovozni foydalanuvchining o‘z qurilmasi chiqaradi, shuning uchun server, API kalit va to‘lov kerak emas. Bu ilovaning o‘zi ham aynan shu modulda ishlaydi.</p>
+
+      <h2>Ishlatish</h2>
+      <pre class="short"><code id="usage"></code></pre>
+
+      <h2>Modul kodi</h2>
+      <div class="actions" style="margin-bottom:12px">
+        <button class="btn" type="button" id="copyMod">Koddan nusxa olish</button>
+        <button class="btn" type="button" id="saveDemo" hidden>Namuna sahifani saqlash (HTML)</button>
+      </div>
+      <pre tabindex="0" aria-label="sado.js kodi"><code id="modSrc"></code></pre>
+
+      <h2>Bilib qo‘ying</h2>
+      <ul class="limits">
+        <li><b>Ovozni mp3 fayl qilib bo‘lmaydi.</b> Web Speech API audio oqimini bermaydi, faqat karnaydan o‘qiydi. Fayl kerak bo‘lsa, Python’dagi norasmiy <code>edge-tts</code> kutubxonasi bepul ishlaydi:
+          <code class="cmd">pip install edge-tts<br>edge-tts --voice uz-UZ-MadinaNeural --text "Assalomu alaykum" --write-media salom.mp3</code>
+          U Microsoft Edge’ning onlayn xizmatiga tayanadi, rasmiy API emas — istalgan payt o‘zgarishi mumkin.</li>
+        <li><b>Ovozlar qurilmaga bog‘liq.</b> O‘zbekcha Madina va Sardor ovozlari kompyuterdagi Microsoft Edge’da bor. O‘zbekcha ovoz bo‘lmagan joyda <code>Sado.speakUz()</code> o‘zi turkcha yoki ruscha ovozga o‘tadi.</li>
+        <li><b>Ovozni tanish internet talab qiladi.</b> Chrome’da ovozingiz tanish uchun Google serveriga yuboriladi; maxfiy suhbatlarda buni hisobga oling. Firefox bu funksiyani hozircha qo‘llamaydi.</li>
+        <li><b>Birinchi ovoz tugma bosilganda chiqadi.</b> Brauzerlar sahifa o‘zi-o‘zidan gapirib yuborishiga yo‘l qo‘ymaydi. Mikrofon ruxsati barqaror ishlashi uchun sayt HTTPS’da turishi kerak.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>Sado brauzeringizdagi Web Speech API’da ishlaydi. Matningiz qoralama sifatida faqat shu brauzerda saqlanadi.</footer>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"><span></span></div>
+
+<script id="sado-module">
+/*! sado.js 1.0 — bepul ovoz moduli. Erkin foydalaning (MIT).
+ *  Brauzerning Web Speech API'si ustiga qurilgan: API kalit, server va to'lov kerak emas.
+ *
+ *  Sado.speak(matn, { lang, voice, rate, pitch, volume, onChunk, onWord })  -> Promise
+ *  Sado.speakUz(matn, { ... })   o'zbekcha ovoz bo'lmasa, turkcha yoki ruscha ovozga o'tadi
+ *  Sado.pause() / Sado.resume() / Sado.stop() / Sado.state()
+ *  Sado.listen({ lang, onText(final, interim), onEnd(final), onError(kod) })  -> stop()
+ *  Sado.voices(lang)             -> Promise<SpeechSynthesisVoice[]>
+ */
+(function (root) {
+  'use strict';
+
+  var synth = root.speechSynthesis || null;
+  var Rec = root.SpeechRecognition || root.webkitSpeechRecognition || null;
+  var job = null;     // joriy o'qish vazifasi
+  var cache = [];     // oxirgi ko'rilgan ovozlar ro'yxati
+  var LETTER;
+  try { LETTER = new RegExp('[\\p{L}\\p{N}]', 'u'); } catch (e) { LETTER = /\S/; }
+
+  function code(lang) { return String(lang || '').replace('_', '-').toLowerCase().split('-')[0]; }
+
+  /* ---------- Ovozlar ---------- */
+  // Ro'yxat kech yuklanishi mumkin, shuning uchun bir necha marta so'rab ko'ramiz.
+  function voices(lang) {
+    return new Promise(function (resolve) {
+      var tries = 0;
+      (function poll() {
+        var list = synth ? synth.getVoices() : [];
+        if (list.length) cache = list;
+        if (list.length || !synth || tries++ >= 20) {
+          var p = code(lang);
+          resolve(p ? cache.filter(function (v) { return code(v.lang) === p; }) : cache.slice());
+        } else setTimeout(poll, 150);
+      })();
+    });
+  }
+  if (synth) voices();
+
+  /* ---------- Matnni gaplarga bo'lish ---------- */
+  // Uzun matnni bir bo'lakda bersangiz, ba'zi brauzerlar o'qishni o'rtada uzib qo'yadi.
+  function chunks(text, max) {
+    max = max || 160;
+    var out = [], re = /[\s\S]*?(?:[.!?…]+(?=\s|$)|\n+|$)\s*/g, m;
+    function push(t, start) {
+      var lead = t.match(/^\s*/)[0].length, body = t.slice(lead).replace(/\s+$/, '');
+      if (LETTER.test(body)) out.push({ text: body, start: start + lead, end: start + lead + body.length });
+    }
+    while ((m = re.exec(text)) && m[0]) {
+      var s = m.index, part = m[0];
+      while (part.length > max) {
+        var cut = part.lastIndexOf(', ', max);
+        if (cut < max * 0.4) cut = part.lastIndexOf(' ', max);
+        if (cut < max * 0.4) cut = max - 1;
+        push(part.slice(0, cut + 1), s);
+        s += cut + 1; part = part.slice(cut + 1);
+      }
+      push(part, s);
+    }
+    return out;
+  }
+
+  /* ---------- O'qib berish ---------- */
+  function finish(me, ok, err) {
+    if (job === me) job = null;
+    clearInterval(me.dog); clearTimeout(me.timer);
+    if (err) me.reject(err); else me.resolve(ok);
+  }
+
+  function next(me) {
+    if (job !== me || me.paused) return;
+    if (me.i >= me.list.length) return finish(me, true);
+    try { say(me); } catch (err) { finish(me, false, err); }
+  }
+
+  function say(me) {
+    var o = me.opt, idx = me.i, c = me.list[idx], ser = ++me.serial;
+    var u = new SpeechSynthesisUtterance(o.prepare ? o.prepare(c.text) : c.text);
+    if (o.voice) { u.voice = o.voice; u.lang = String(o.voice.lang).replace('_', '-'); }
+    else u.lang = o.lang || 'uz-UZ';
+    u.rate = o.rate || 1;
+    u.pitch = o.pitch == null ? 1 : o.pitch;
+    u.volume = o.volume == null ? 1 : o.volume;
+
+    function live() { return job === me && !me.paused && me.serial === ser; }   // eski (bekor qilingan) gapning hodisalarini o'tkazib yuboramiz
+    function advance() { if (live()) { me.i = idx + 1; next(me); } }
+    u.onstart = function () { if (live()) me.started = true; };
+    u.onboundary = function (e) {
+      if (live() && o.onWord && !o.prepare && e.name !== 'sentence') o.onWord(c.start + e.charIndex, e.charLength || 0);
+    };
+    u.onend = advance;
+    u.onerror = function (e) {
+      if (!live() || e.error === 'interrupted' || e.error === 'canceled') return;
+      finish(me, false, new Error(e.error || 'tts-error'));
+    };
+
+    me.u = u;                 // havolani ushlab turamiz: aks holda ba'zan "end" hodisasi kelmay qoladi
+    me.started = false;
+    me.since = Date.now();
+    if (o.onChunk) o.onChunk(idx, me.list.length, c);
+    synth.speak(u);
+
+    // Qo'riqchi: "end" kelmasa keyingi gapga o'tadi; ovoz umuman chiqmasa xato qaytaradi
+    clearInterval(me.dog);
+    me.dog = setInterval(function () {
+      if (job !== me || me.paused) return clearInterval(me.dog);
+      var idle = !synth.speaking && !synth.pending, waited = Date.now() - me.since;
+      if (!me.started && idle && waited > 4000) finish(me, false, new Error('tts-silent'));
+      else if (me.started && idle && waited > 2500) advance();
+    }, 500);
+  }
+
+  function speak(text, opt) {
+    opt = opt || {};
+    var busy = !!synth && (synth.speaking || synth.pending);
+    stop();
+    return new Promise(function (resolve, reject) {
+      if (!synth) return reject(new Error('tts-unsupported'));
+      var list = chunks(String(text == null ? '' : text), opt.chunkSize);
+      if (!list.length) return resolve(false);
+      var me = job = { list: list, i: 0, serial: 0, paused: false, opt: opt, resolve: resolve, reject: reject };
+      if (busy) me.timer = setTimeout(function () { next(me); }, 80);   // cancel() dan so'ng darhol speak() ba'zan yutilib ketadi
+      else next(me);
+    });
+  }
+
+  // O'zbekcha matn: uz ovoz bo'lsa — o'sha; bo'lmasa turkcha, u ham bo'lmasa ruscha (kirillga o'girib)
+  function speakUz(text, opt) {
+    opt = opt || {};
+    if (opt.voice) return speak(text, opt);
+    return voices().then(function (all) {
+      function pick(p) { return all.filter(function (v) { return code(v.lang) === p; })[0]; }
+      var o = {}, k, uz = pick('uz'), tr = pick('tr'), ru = pick('ru');
+      for (k in opt) o[k] = opt[k];
+      var cyr = /[а-яёўқғҳ]/i.test(text);
+      if (uz) o.voice = uz;
+      else if (ru && (cyr || !tr || opt.fallback === 'ru')) { o.voice = ru; o.prepare = uzToRu; }
+      else if (tr) { o.voice = tr; o.prepare = uzToTr; }
+      else o.lang = 'uz-UZ';
+      return speak(text, o);
+    });
+  }
+
+  function pause() {
+    if (job && !job.paused) { job.paused = true; job.serial++; clearInterval(job.dog); clearTimeout(job.timer); synth.cancel(); }
+  }
+  function resume() {                // pauzadan keyin joriy gap boshidan davom etadi
+    var me = job;
+    if (me && me.paused) { me.paused = false; clearTimeout(me.timer); me.timer = setTimeout(function () { next(me); }, 80); }
+  }
+  function stop() {
+    var me = job;
+    job = null;
+    if (synth && (synth.speaking || synth.pending)) synth.cancel();
+    if (me) finish(me, false);
+  }
+  function state() { return !job ? 'idle' : job.paused ? 'paused' : 'speaking'; }
+
+  /* ---------- Muqobil ovozlar uchun transliteratsiya (faqat talaffuz uchun) ---------- */
+  var APOS = /[`ʻʼ‘’′']/g;
+  function uzToRu(s) {
+    s = String(s).toLowerCase().replace(APOS, "'")
+      .replace(/ў/g, 'у').replace(/қ/g, 'к').replace(/ғ/g, 'г').replace(/ҳ/g, 'х');
+    [["o'", 'у'], ["g'", 'г'], ['sh', 'ш'], ['ch', 'ч'], ['ya', 'я'], ['yo', 'ё'], ['yu', 'ю'], ['ye', 'е']]
+      .forEach(function (p) { s = s.split(p[0]).join(p[1]); });
+    s = s.replace(/(^|[^a-zа-яё])e/g, '$1э');
+    var one = { a: 'а', b: 'б', c: 'к', d: 'д', e: 'е', f: 'ф', g: 'г', h: 'х', i: 'и', j: 'дж', k: 'к', l: 'л', m: 'м',
+      n: 'н', o: 'о', p: 'п', q: 'к', r: 'р', s: 'с', t: 'т', u: 'у', v: 'в', w: 'в', x: 'х', y: 'й', z: 'з', "'": '' };
+    return s.replace(/[a-z']/g, function (ch) { return one[ch]; });
+  }
+  function uzToTr(s) {
+    s = String(s).toLowerCase().replace(APOS, "'");
+    [["o'", 'o'], ["g'", 'g'], ['sh', 'ş'], ['ch', 'ç']].forEach(function (p) { s = s.split(p[0]).join(p[1]); });
+    var one = { j: 'c', x: 'h', q: 'k', w: 'v', "'": '' };
+    return s.replace(/[jxqw']/g, function (ch) { return one[ch]; });
+  }
+
+  /* ---------- Ovozni matnga aylantirish ---------- */
+  function listen(opt) {
+    opt = opt || {};
+    var on = true, fin = '', rec = null, fast = 0;
+    var mobile = /Android|iPhone|iPad|iPod/i.test(root.navigator ? root.navigator.userAgent : '');
+    function fail(c) { on = false; if (opt.onError) opt.onError(c); }
+
+    function start() {
+      var began = Date.now();
+      rec = new Rec();
+      rec.lang = opt.lang || 'uz-UZ';
+      rec.interimResults = true;
+      rec.continuous = !mobile;       // mobil brauzerlar continuous rejimida natijani takrorlab yuboradi
+      rec.onresult = function (e) {
+        var interim = '';
+        for (var i = e.resultIndex; i < e.results.length; i++) {
+          var t = e.results[i][0].transcript;
+          if (e.results[i].isFinal) { t = t.trim(); if (t) fin += (fin ? ' ' : '') + t; }
+          else interim += t;
+        }
+        if (opt.onText) opt.onText(fin, interim.trim());
+      };
+      rec.onerror = function (e) { if (e.error !== 'no-speech' && e.error !== 'aborted') fail(e.error); };
+      rec.onend = function () {       // brauzer sukutda o'zi to'xtaydi — foydalanuvchi to'xtatmaguncha qayta yoqamiz
+        if (on) {
+          fast = Date.now() - began < 700 ? fast + 1 : 0;
+          if (fast > 3) fail('restart-loop');
+          else { try { start(); return; } catch (err) { fail('start-failed'); } }
+        }
+        if (opt.onEnd) opt.onEnd(fin);
+      };
+      rec.start();
+    }
+
+    setTimeout(function () {
+      if (!on) { if (opt.onEnd) opt.onEnd(fin); return; }
+      if (!Rec) { fail('stt-unsupported'); if (opt.onEnd) opt.onEnd(''); return; }
+      try { start(); } catch (err) { fail('start-failed'); if (opt.onEnd) opt.onEnd(''); }
+    }, 0);
+
+    return function stopListening() {
+      on = false;
+      try { if (rec) rec.stop(); } catch (err) {}
+    };
+  }
+
+  root.Sado = {
+    supported: { tts: !!synth, stt: !!Rec },
+    voices: voices, speak: speak, speakUz: speakUz,
+    pause: pause, resume: resume, stop: stop, state: state,
+    listen: listen, chunks: chunks, uzToRu: uzToRu, uzToTr: uzToTr
+  };
+})(window);
+</script>
+
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem('sado.' + k); return v == null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('sado.' + k, String(v)); } catch (e) {} }
+  };
+
+  /* ---------- Kichik yordamchilar ---------- */
+  var toastEl = $('toast'), toastTimer = 0;
+  function toast(msg) {
+    toastEl.firstChild.textContent = msg;
+    toastEl.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('on'); }, 2600);
+  }
+  function copyText(s) {
+    function legacy() {
+      var ta = document.createElement('textarea');
+      ta.value = s; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove(); return ok;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(s).then(function () { return true; }, function () { return legacy(); });
+    }
+    return Promise.resolve(legacy());
+  }
+  function copyWithToast(s) {
+    if (!s) { toast('Nusxa olish uchun matn yo‘q'); return; }
+    copyText(s).then(function (ok) { toast(ok ? 'Nusxa olindi' : 'Nusxa olib bo‘lmadi — matnni qo‘lda belgilang'); });
+  }
+
+  /* ---------- Atlas tasmasi ---------- */
+  var Band = (function () {
+    var cv = $('band'), ctx = cv.getContext('2d');
+    var W = 1, H = 1, mode = 'idle', pulse = 0, raf = 0, t0 = Date.now(), colors = {};
+    var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+    var LAYERS = [['band-cotton', 1], ['band-turq', 0.7], ['band-anor', 0.44], ['band-saffron', 0.2]];
+
+    function readColors() {
+      var cs = getComputedStyle(document.documentElement);
+      ['band'].concat(LAYERS.map(function (l) { return l[0]; })).forEach(function (k) {
+        colors[k] = cs.getPropertyValue('--' + k).trim() || '#1B2250';
+      });
+    }
+    function hash(i, k) { var s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); }
+
+    function draw() {
+      var t = (Date.now() - t0) / 1000, live = mode !== 'idle', still = live && reduce.matches;
+      ctx.fillStyle = colors.band; ctx.fillRect(0, 0, W, H);
+      var step = 3, n = Math.ceil(W / step), motifs = Math.max(4, Math.round(W / 92));
+      for (var L = 0; L < LAYERS.length; L++) {
+        ctx.fillStyle = colors[LAYERS[L][0]];
+        for (var i = 0; i < n; i++) {
+          var x = (i + 0.5) / n, m = Math.floor(x * motifs);
+          var env = Math.pow(Math.abs(Math.sin(Math.PI * x * motifs)), 0.85);       // romb naqsh
+          var amp;
+          if (still) amp = 0.92;
+          else if (live) amp = (0.42 + 0.58 * (0.5 + 0.5 * Math.sin(t * (2.3 + hash(m, 1) * 3.4) + hash(m, 2) * 6.28))) * (0.78 + 0.22 * pulse);
+          else amp = 0.5 + 0.22 * hash(m, 3);
+          var h = H * 0.41 * env * amp * LAYERS[L][1];
+          h *= 1 + (hash(i, L + 5) - 0.5) * 0.36;                                   // atlasning "taralgan" cheti
+          if (h >= 1) ctx.fillRect(i * step, H / 2 - h, step - 1, h * 2);
+        }
+      }
+    }
+    function loop() {
+      raf = 0;
+      if (mode === 'idle' || reduce.matches || document.hidden) { draw(); return; }
+      pulse *= 0.93;
+      draw();
+      raf = requestAnimationFrame(loop);
+    }
+    function kick() { if (!raf) raf = requestAnimationFrame(loop); }
+    function resize() {
+      var r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+    function retheme() { readColors(); draw(); }
+
+    readColors(); resize();
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(cv); else window.addEventListener('resize', resize);
+    document.addEventListener('visibilitychange', kick);
+    if (window.matchMedia) {
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq.addEventListener) mq.addEventListener('change', retheme); else if (mq.addListener) mq.addListener(retheme);
+    }
+    if (window.MutationObserver) new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+
+    return {
+      mode: function (m) { mode = m; pulse = 1; kick(); },
+      pulse: function () { pulse = 1; }
+    };
+  })();
+
+  /* ---------- Bo'limlar ---------- */
+  var tabs = [].slice.call(document.querySelectorAll('[role="tab"]'));
+  function showTab(name, focus) {
+    tabs.forEach(function (t) {
+      var on = t.getAttribute('data-tab') === name;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      $('p-' + t.getAttribute('data-tab')).hidden = !on;
+      if (on && focus) t.focus();
+    });
+    if (name !== 'stt') stopMic();
+    store.set('tab', name);
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { showTab(t.getAttribute('data-tab')); });
+    t.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      showTab(tabs[(i + d + tabs.length) % tabs.length].getAttribute('data-tab'), true);
+    });
+  });
+
+  /* =====================================================================
+     Matndan ovozga
+     ===================================================================== */
+  var SAMPLES = {
+    uz: 'Assalomu alaykum! Men Sado — matnni ovozga aylantiradigan kichik yordamchiman. Ovoz qurilmangizning o‘zida yaratiladi, shuning uchun hech qanday to‘lov yo‘q. Tezlik va ohangni pastdagi sozlamalardan o‘zgartirishingiz mumkin.',
+    ru: 'Здравствуйте! Я Садо — небольшой помощник, который превращает текст в голос. Голос создаётся прямо на вашем устройстве, поэтому платить ничего не нужно. Скорость и тон можно изменить в настройках ниже.',
+    en: 'Hello! I am Sado, a small helper that turns text into speech. The voice is produced on your own device, so there is nothing to pay. You can change the speed and pitch in the settings below.'
+  };
+  var TAGS = { uz: 'uz-UZ', ru: 'ru-RU', en: 'en-US' };
+
+  var ta = $('text'), reader = $('reader'), voiceSel = $('voice'), moreLang = $('moreLang');
+  var playBtn = $('play'), stopBtn = $('stop'), bar = $('bar');
+  var rate = $('rate'), pitch = $('pitch'), vol = $('vol');
+  var all = [], lang = store.get('lang', 'uz'), fallback = store.get('fallback', 'tr');
+  var opt = null, list = [], spans = [], cur = -1, runId = 0, voicesChecked = false;
+
+  function code(l) { return String(l || '').replace('_', '-').toLowerCase().split('-')[0]; }
+  function voicesFor(p) {       // onlayn (tabiiy) ovozlar odatda sifatliroq — ularni ro'yxat boshiga qo'yamiz
+    return all.filter(function (v) { return code(v.lang) === p; })
+      .sort(function (a, b) { return (a.localService === false ? 0 : 1) - (b.localService === false ? 0 : 1); });
+  }
+  function isSample(s) { return !s || s === SAMPLES.uz || s === SAMPLES.ru || s === SAMPLES.en; }
+
+  var LANG_UZ = { tr: 'Turkcha', kk: 'Qozoqcha', ky: 'Qirg‘izcha', tg: 'Tojikcha', tk: 'Turkmancha', az: 'Ozarbayjoncha',
+    ar: 'Arabcha', fa: 'Forscha', de: 'Nemischa', fr: 'Fransuzcha', es: 'Ispancha', it: 'Italyancha', pt: 'Portugalcha',
+    nl: 'Gollandcha', pl: 'Polyakcha', uk: 'Ukraincha', zh: 'Xitoycha', ja: 'Yaponcha', ko: 'Koreyscha', hi: 'Hindcha',
+    id: 'Indonezcha', ur: 'Urducha', he: 'Ivritcha', el: 'Yunoncha', sv: 'Shvedcha', cs: 'Chexcha' };
+  var dns = [];
+  ['uz', 'en'].forEach(function (l) { try { dns.push(new Intl.DisplayNames([l], { type: 'language' })); } catch (e) {} });
+  function langName(p) {
+    if (LANG_UZ[p]) return LANG_UZ[p];
+    for (var i = 0; i < dns.length; i++) {
+      try { var n = dns[i].of(p); if (n && n.toLowerCase() !== p) return n.charAt(0).toUpperCase() + n.slice(1); } catch (e) {}
+    }
+    return p.toUpperCase();
+  }
+
+  // Tanlangan til va matn uchun qaysi ovozlar ishlatiladi
+  function effective(text) {
+    var own = voicesFor(lang);
+    if (own.length || lang !== 'uz') return { voices: own, prepare: null, mode: own.length ? 'own' : 'none' };
+    var tr = voicesFor('tr'), ru = voicesFor('ru'), cyr = /[а-яёўқғҳ]/i.test(text || '');
+    if (ru.length && (cyr || fallback === 'ru' || !tr.length)) return { voices: ru, prepare: Sado.uzToRu, mode: 'ru' };
+    if (tr.length) return { voices: tr, prepare: Sado.uzToTr, mode: 'tr' };
+    return { voices: [], prepare: null, mode: 'none' };
+  }
+
+  function voiceLabel(v, manyRegions) {
+    var n = String(v.name || v.voiceURI || 'Ovoz')
+      .replace(/^Microsoft\s+/i, '').replace(/\s+Online\s*\(Natural\)/i, '').replace(/\s+-\s+.*$/, '');
+    if (manyRegions) n += ' [' + String(v.lang).replace('_', '-') + ']';
+    if (v.localService === false) n += ' (onlayn)';
+    return n;
+  }
+
+  function buildVoiceSelect() {
+    var eff = effective(ta.value), key = 'voice.' + (eff.mode === 'own' ? lang : eff.mode);
+    var saved = store.get(key, '').split('|'), seen = {}, regions = {}, pick = -1;
+    eff.voices.forEach(function (v) { regions[String(v.lang).toLowerCase()] = 1; });
+    var many = Object.keys(regions).length > 1;
+    voiceSel.textContent = '';
+    eff.voices.forEach(function (v, i) {
+      var o = document.createElement('option'), label = voiceLabel(v, many);
+      seen[label] = (seen[label] || 0) + 1;
+      o.textContent = seen[label] > 1 ? label + ' ' + seen[label] : label;
+      o.value = String(i);
+      if (v.voiceURI === saved[0] && (pick < 0 || String(i) === saved[1])) pick = i;
+      voiceSel.appendChild(o);
+    });
+    if (eff.voices.length) voiceSel.value = String(pick < 0 ? 0 : pick);
+    voiceSel.setAttribute('data-key', key);
+
+    var noApi = !Sado.supported.tts, noEngine = noApi || (voicesChecked && !all.length);
+    var uzMissing = !noEngine && lang === 'uz' && all.length > 0 && !voicesFor('uz').length;
+    $('noTts').hidden = !noEngine;
+    $('uzNote').hidden = !uzMissing;
+    $('noLangVoice').hidden = !(all.length > 0 && lang !== 'uz' && eff.mode === 'none');
+    $('voiceField').hidden = !eff.voices.length;
+    if (uzMissing) {
+      var hasTr = voicesFor('tr').length > 0, hasRu = voicesFor('ru').length > 0;
+      $('fbTrRow').hidden = !hasTr; $('fbRuRow').hidden = !hasRu;
+      $('uzNoteLead').textContent = hasTr || hasRu ? 'Matnni muqobil ovoz o‘qib beradi:' : 'Turkcha yoki ruscha muqobil ovoz ham yo‘q.';
+      var radios = document.getElementsByName('fb');
+      for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === (eff.mode === 'ru' ? 'ru' : 'tr');
+    }
+    playBtn.disabled = Sado.state() === 'idle' && (noApi || (all.length > 0 && eff.mode === 'none'));
+  }
+
+  function buildMoreLangs() {
+    var seen = {}, items = [];
+    all.forEach(function (v) { var p = code(v.lang); if (p && !TAGS[p] && !seen[p]) { seen[p] = 1; items.push([p, langName(p)]); } });
+    items.sort(function (a, b) { return a[1].localeCompare(b[1]); });
+    moreLang.textContent = '';
+    var first = document.createElement('option'); first.value = ''; first.textContent = 'Boshqa til…';
+    moreLang.appendChild(first);
+    items.forEach(function (it) {
+      var o = document.createElement('option'); o.value = it[0]; o.textContent = it[1];
+      moreLang.appendChild(o);
+    });
+    moreLang.hidden = !items.length;
+    if (!TAGS[lang] && !seen[lang]) lang = 'uz';
+    paintLang();
+  }
+
+  function paintLang() {
+    [].forEach.call(document.querySelectorAll('[data-lang]'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-lang') === lang ? 'true' : 'false');
+    });
+    moreLang.value = TAGS[lang] ? '' : lang;
+    moreLang.classList.toggle('on', !TAGS[lang]);
+  }
+
+  function setLang(next) {
+    if (Sado.state() !== 'idle') stopTts();
+    var wasSample = isSample(ta.value);
+    lang = next; store.set('lang', lang);
+    if (wasSample && ta.value) { ta.value = SAMPLES[lang] || SAMPLES.en; onTextInput(); }
+    paintLang(); buildVoiceSelect();
+  }
+
+  function refreshVoices() {
+    return Sado.voices().then(function (v) { all = v; buildMoreLangs(); buildVoiceSelect(); });
+  }
+
+  /* --- o'qish ko'rinishi --- */
+  function renderReader(text) {
+    reader.textContent = ''; spans = []; cur = -1;
+    var pos = 0;
+    list.forEach(function (c) {
+      if (c.start > pos) reader.appendChild(document.createTextNode(text.slice(pos, c.start)));
+      var s = document.createElement('span'); s.className = 'chunk'; s.textContent = c.text;
+      reader.appendChild(s); spans.push(s); pos = c.end;
+    });
+    if (pos < text.length) reader.appendChild(document.createTextNode(text.slice(pos)));
+  }
+  function onChunk(i, n) {
+    if (cur >= 0 && spans[cur]) { spans[cur].textContent = list[cur].text; spans[cur].className = 'chunk done'; }
+    cur = i;
+    var s = spans[i];
+    if (s) {
+      s.className = 'chunk now';
+      var top = s.offsetTop - reader.offsetTop, bottom = top + s.offsetHeight;
+      if (top < reader.scrollTop || bottom > reader.scrollTop + reader.clientHeight) reader.scrollTop = Math.max(0, top - 24);
+    }
+    bar.style.width = (i / n * 100) + '%';
+    Band.pulse();
+  }
+  function onWord(start, len) {
+    var c = list[cur], s = spans[cur];
+    if (!c || !s) return;
+    var rel = start - c.start;
+    if (rel < 0 || rel >= c.text.length) return;
+    var end = len ? rel + len : rel + c.text.slice(rel).search(/\s|$/);
+    if (end <= rel) return;
+    var m = document.createElement('mark'); m.textContent = c.text.slice(rel, end);
+    s.textContent = '';
+    s.appendChild(document.createTextNode(c.text.slice(0, rel)));
+    s.appendChild(m);
+    s.appendChild(document.createTextNode(c.text.slice(end)));
+    Band.pulse();
+  }
+
+  function setUi(state) {
+    var idle = state === 'idle';
+    ta.hidden = !idle; reader.hidden = idle;
+    stopBtn.disabled = idle;
+    $('playLabel').textContent = state === 'speaking' ? 'Pauza' : state === 'paused' ? 'Davom etish' : 'O‘qib berish';
+    if (state === 'speaking') { $('icoPlay').setAttribute('hidden', ''); $('icoPause').removeAttribute('hidden'); }
+    else { $('icoPause').setAttribute('hidden', ''); $('icoPlay').removeAttribute('hidden'); }
+    if (idle) { bar.style.width = '0'; opt = null; }
+    Band.mode(state === 'speaking' ? 'speak' : 'idle');
+    buildVoiceSelect();
+  }
+
+  var TTS_ERRORS = {
+    'not-allowed': 'Brauzer ovoz chiqarishga ruxsat bermadi. Tugmani yana bir marta bosing.',
+    'network': 'Onlayn ovoz uchun internet kerak.',
+    'language-unavailable': 'Tanlangan ovoz hozir mavjud emas. Boshqa ovozni tanlang.',
+    'voice-unavailable': 'Tanlangan ovoz hozir mavjud emas. Boshqa ovozni tanlang.',
+    'tts-silent': 'Ovoz chiqmadi. Sahifani Chrome, Edge yoki Safari brauzerida ochib ko‘ring.',
+    'tts-unsupported': 'Bu oynada nutq dvigateli yo‘q. Sahifani Chrome, Edge yoki Safari brauzerida oching.'
+  };
+
+  function currentVoice(eff) {
+    return eff.voices[+voiceSel.value] || eff.voices[0] || null;
+  }
+
+  function play() {
+    var text = ta.value;
+    if (!text.trim()) { toast('Avval matn yozing'); ta.focus(); return; }
+    stopMic();
+    var eff = effective(text);
+    if (all.length && eff.mode === 'none') { toast('Bu til uchun ovoz topilmadi'); return; }
+    var size = +rate.value < 0.8 ? 100 : 160, my = ++runId;
+    list = Sado.chunks(text, size);
+    if (!list.length) { toast('O‘qiydigan so‘z topilmadi'); return; }
+    reader.style.minHeight = ta.offsetHeight + 'px';
+    renderReader(text);
+    opt = {
+      voice: currentVoice(eff), lang: TAGS[lang] || lang, prepare: eff.prepare, chunkSize: size,
+      rate: +rate.value, pitch: +pitch.value, volume: +vol.value, onChunk: onChunk, onWord: onWord
+    };
+    var p = Sado.speak(text, opt);
+    setUi('speaking');
+    p.then(function () { if (my === runId) setUi('idle'); }, function (err) {
+      if (my !== runId) return;
+      setUi('idle');
+      toast(!all.length ? TTS_ERRORS['tts-silent'] : TTS_ERRORS[err && err.message] || 'Ovoz chiqarib bo‘lmadi. Boshqa ovozni sinab ko‘ring.');
+    });
+  }
+  function stopTts() { runId++; Sado.stop(); setUi('idle'); }
+
+  playBtn.addEventListener('click', function () {
+    var st = Sado.state();
+    if (st === 'speaking') { Sado.pause(); setUi('paused'); }
+    else if (st === 'paused') { Sado.resume(); setUi('speaking'); }
+    else play();
+  });
+  stopBtn.addEventListener('click', stopTts);
+
+  [].forEach.call(document.querySelectorAll('[data-lang]'), function (b) {
+    b.addEventListener('click', function () { setLang(b.getAttribute('data-lang')); });
+  });
+  moreLang.addEventListener('change', function () { setLang(moreLang.value || 'uz'); });
+  voiceSel.addEventListener('change', function () {
+    var v = currentVoice(effective(ta.value));
+    if (v) store.set(voiceSel.getAttribute('data-key'), v.voiceURI + '|' + voiceSel.value);
+    if (opt) opt.voice = v;
+  });
+  [].forEach.call(document.getElementsByName('fb'), function (r) {
+    r.addEventListener('change', function () {
+      if (!r.checked) return;
+      fallback = r.value; store.set('fallback', fallback);
+      if (Sado.state() !== 'idle') stopTts();
+      buildVoiceSelect();
+    });
+  });
+
+  function fmt(n, d) { return n.toFixed(d).replace('.', ','); }
+  function paintSliders() {
+    $('rateOut').textContent = fmt(+rate.value, 1) + '×';
+    $('pitchOut').textContent = fmt(+pitch.value, 1);
+    $('volOut').textContent = Math.round(+vol.value * 100) + '%';
+  }
+  [['rate', rate], ['pitch', pitch], ['vol', vol]].forEach(function (p) {
+    var saved = parseFloat(store.get(p[0], ''));
+    if (!isNaN(saved) && saved >= +p[1].min && saved <= +p[1].max) p[1].value = saved;
+    p[1].addEventListener('input', function () {
+      paintSliders(); store.set(p[0], p[1].value);
+      if (opt) { opt.rate = +rate.value; opt.pitch = +pitch.value; opt.volume = +vol.value; }   // keyingi gapdan kuchga kiradi
+    });
+  });
+  paintSliders();
+
+  var saveTimer = 0, lastCyr = null;
+  function onTextInput() {
+    var n = ta.value.length;
+    $('count').textContent = n.toLocaleString('ru-RU') + ' belgi';
+    $('sample').hidden = n > 0;
+    $('clear').hidden = n === 0;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () { store.set('text', ta.value.slice(0, 20000)); }, 400);
+    var cyr = /[а-яёўқғҳ]/i.test(ta.value);
+    if (cyr !== lastCyr) { lastCyr = cyr; if (lang === 'uz') buildVoiceSelect(); }
+  }
+  ta.addEventListener('input', onTextInput);
+  ta.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !playBtn.disabled && Sado.state() === 'idle') { e.preventDefault(); play(); } });
+  $('sample').addEventListener('click', function () { ta.value = SAMPLES[lang] || SAMPLES.en; onTextInput(); });
+  $('clear').addEventListener('click', function () { ta.value = ''; onTextInput(); ta.focus(); });
+
+  /* =====================================================================
+     Ovozdan matnga
+     ===================================================================== */
+  var heard = $('heard'), interimEl = $('interim'), micBtn = $('mic'), moreStt = $('moreStt'), sttNote = $('sttNote');
+  var stopFn = null, base = '', sttLang = store.get('sttLang', 'uz-UZ'), micGuard = 0;
+  var framed = false; try { framed = window.self !== window.top; } catch (e) { framed = true; }
+
+  var STT_ERRORS = {
+    'not-allowed': 'Mikrofonga ruxsat berilmadi. Brauzer so‘raganda «Ruxsat berish»ni tanlang.',
+    'service-not-allowed': 'Mikrofonga ruxsat berilmadi. Brauzer so‘raganda «Ruxsat berish»ni tanlang.',
+    'audio-capture': 'Mikrofon topilmadi. Qurilmaga mikrofon ulanganini tekshiring.',
+    'network': 'Ovozni tanish uchun internet kerak.',
+    'language-not-supported': 'Bu brauzer tanlangan tilni tanimaydi. Boshqa tilni sinab ko‘ring.',
+    'stt-unsupported': 'Bu brauzer ovozni tanishni qo‘llamaydi. Sahifani Chrome, Edge yoki Safari’da oching.'
+  };
+  function showSttNote(codeName) {
+    var msg = STT_ERRORS[codeName] || 'Ovozni tanish ishga tushmadi. Sahifani Chrome brauzerida ochib ko‘ring.';
+    if (framed && (codeName === 'not-allowed' || codeName === 'service-not-allowed')) {
+      msg += ' So‘rov umuman chiqmagan bo‘lsa, bu oyna mikrofonni bloklayapti: «Loyihaga ulash» bo‘limidagi namuna sahifani o‘z saytingizga qo‘yib, Chrome’da oching.';
+    }
+    sttNote.textContent = msg; sttNote.hidden = false;
+  }
+  function setMicUi(on) {
+    micBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    micBtn.setAttribute('aria-label', on ? 'Yozishni to‘xtatish' : 'Yozishni boshlash');
+    $('micLabel').textContent = on ? 'Tinglayapman…' : 'Yozishni boshlash';
+    $('micHint').textContent = on ? 'Gapiring. Tugatgach, tugmani yana bosing.' : 'Tugmani bosing va gapiring — aytganlaringiz pastda matnga aylanadi.';
+    heard.readOnly = on;
+    Band.mode(on ? 'listen' : (Sado.state() === 'speaking' ? 'speak' : 'idle'));
+  }
+  function micEnded() {
+    clearTimeout(micGuard);
+    stopFn = null; interimEl.textContent = '';
+    setMicUi(false);
+    store.set('heard', heard.value.slice(0, 20000));
+  }
+  function startMic() {
+    if (Sado.state() !== 'idle') stopTts();
+    sttNote.hidden = true;
+    base = heard.value.replace(/\s+$/, ''); if (base) base += ' ';
+    setMicUi(true);
+    stopFn = Sado.listen({
+      lang: sttLang,
+      onText: function (fin, interim) {
+        heard.value = base + fin; interimEl.textContent = interim;
+        heard.scrollTop = heard.scrollHeight; Band.pulse();
+      },
+      onError: showSttNote,
+      onEnd: micEnded
+    });
+  }
+  function stopMic() {
+    if (!stopFn) return;
+    stopFn();
+    clearTimeout(micGuard);
+    micGuard = setTimeout(function () { if (stopFn) micEnded(); }, 1500);   // "end" kelmay qolsa ham interfeys qotib qolmasin
+  }
+  micBtn.addEventListener('click', function () { if (stopFn) stopMic(); else startMic(); });
+
+  function paintStt() {
+    var chip = false;
+    [].forEach.call(document.querySelectorAll('[data-stt]'), function (b) {
+      var on = b.getAttribute('data-stt') === sttLang; if (on) chip = true;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    moreStt.value = chip ? '' : sttLang;
+    if (!chip && moreStt.value !== sttLang) { sttLang = 'uz-UZ'; return paintStt(); }
+    moreStt.classList.toggle('on', !chip);
+  }
+  function setSttLang(l) { stopMic(); sttLang = l; store.set('sttLang', l); paintStt(); }
+  [].forEach.call(document.querySelectorAll('[data-stt]'), function (b) {
+    b.addEventListener('click', function () { setSttLang(b.getAttribute('data-stt')); });
+  });
+  moreStt.addEventListener('change', function () { setSttLang(moreStt.value || 'uz-UZ'); });
+
+  $('copyHeard').addEventListener('click', function () { copyWithToast(heard.value.trim()); });
+  $('clearHeard').addEventListener('click', function () { stopMic(); heard.value = ''; base = ''; store.set('heard', ''); });
+  $('toTts').addEventListener('click', function () {
+    var s = heard.value.trim();
+    if (!s) { toast('Avval biror narsa ayting yoki yozing'); return; }
+    stopMic();
+    var p = code(sttLang);
+    ta.value = s; onTextInput();
+    showTab('tts');
+    setLang(TAGS[p] || voicesFor(p).length ? p : lang);
+    ta.scrollIntoView({ block: 'center' });
+  });
+  heard.addEventListener('input', function () { store.set('heard', heard.value.slice(0, 20000)); });
+  if (!Sado.supported.stt) showSttNote('stt-unsupported');
+
+  /* =====================================================================
+     Loyihaga ulash
+     ===================================================================== */
+  var moduleSrc = $('sado-module').textContent.replace(/^\s*\n/, '').replace(/\s+$/, '') + '\n';
+  $('modSrc').textContent = moduleSrc;
+  $('usage').textContent = [
+    '<script src="sado.js"><\/script>',
+    '<button id="gapir">O\'qib ber</button>',
+    '<script>',
+    '  // Birinchi chaqiruv tugma bosilganda bo\'lsin — brauzer talabi',
+    '  gapir.onclick = () => Sado.speakUz("Assalomu alaykum!", { rate: 1 });',
+    '',
+    '  // Boshqa til yoki aniq sozlamalar bilan',
+    '  // Sado.speak("Привет!", { lang: "ru-RU", rate: 1.1, pitch: 1 });',
+    '',
+    '  // Gapni matnga aylantirish',
+    '  // const stop = Sado.listen({',
+    '  //   lang: "uz-UZ",',
+    '  //   onText: (tayyor, chala) => console.log(tayyor, chala)',
+    '  // });',
+    '  // stop();   // yozishni to\'xtatadi',
+    '<\/script>'
+  ].join('\n');
+
+  function demoHtml() {
+    var S = 'scr' + 'ipt';
+    return [
+      '<!doctype html>', '<html lang="uz">', '<head>', '<meta charset="utf-8">',
+      '<meta name="viewport" content="width=device-width, initial-scale=1">',
+      '<title>Sado — namuna</title>',
+      '<style>',
+      'body{font:17px/1.55 system-ui,sans-serif;max-width:640px;margin:32px auto;padding:0 16px;color:#1B2250;background:#EDF0F6}',
+      'textarea{width:100%;min-height:160px;padding:12px;font:inherit;border:1px solid #c5cbe0;border-radius:12px;box-sizing:border-box}',
+      'button{font:inherit;font-weight:600;padding:12px 18px;margin:10px 8px 0 0;border-radius:12px;border:1px solid #c5cbe0;background:#fff;cursor:pointer}',
+      '#say{background:#0E7F90;color:#fff;border-color:transparent}',
+      '#info{color:#B8234A}',
+      '</style>', '</head>', '<body>',
+      '<h1>Sado — namuna</h1>',
+      '<textarea id="t">Assalomu alaykum! Bu matnni brauzerning o‘zi o‘qib beradi.</textarea>',
+      '<div><button id="say">O‘qib berish</button><button id="stop">To‘xtatish</button><button id="mic">Gapirib yozish</button></div>',
+      '<p id="info"></p>',
+      '',
+      '<' + S + '>', moduleSrc + '</' + S + '>',
+      '',
+      '<' + S + '>',
+      'var t = document.getElementById("t"), info = document.getElementById("info"), mic = document.getElementById("mic"), stopMic = null;',
+      'document.getElementById("say").onclick = function () {',
+      '  info.textContent = "";',
+      '  Sado.speakUz(t.value, { rate: 1 }).catch(function (e) { info.textContent = "Ovoz chiqmadi: " + e.message; });',
+      '};',
+      'document.getElementById("stop").onclick = function () { Sado.stop(); };',
+      'mic.onclick = function () {',
+      '  if (stopMic) { stopMic(); return; }',
+      '  var base = t.value ? t.value.replace(/\\s+$/, "") + " " : "";',
+      '  info.textContent = ""; mic.textContent = "Yozishni to‘xtatish";',
+      '  stopMic = Sado.listen({',
+      '    lang: "uz-UZ",',
+      '    onText: function (tayyor, chala) { t.value = base + tayyor + (chala ? " " + chala : ""); },',
+      '    onError: function (kod) { info.textContent = "Mikrofon xatosi: " + kod; },',
+      '    onEnd: function (tayyor) { t.value = base + tayyor; stopMic = null; mic.textContent = "Gapirib yozish"; }',
+      '  });',
+      '};',
+      '</' + S + '>',
+      '</body>', '</html>', ''
+    ].join('\n');
+  }
+  $('copyMod').addEventListener('click', function () { copyWithToast(moduleSrc); });
+
+  /* ---------- Fayl saqlash: nashr qilingan sahifada "downloads", oddiy nusxada brauzerning o'zi ---------- */
+  var saver = null;
+  function enableSaving(fn) { saver = fn; $('saveHeard').hidden = false; $('saveDemo').hidden = false; }
+  function disableSaving() { saver = null; $('saveHeard').hidden = true; $('saveDemo').hidden = true; }
+  if (window.claude && typeof window.claude.use === 'function') {
+    window.claude.use('downloads').then(function (d) {
+      if (d) enableSaving(function (name, data) { return d.save({ filename: name, data: data }); });
+    }, function () {});
+  } else {
+    enableSaving(function (name, data) {
+      var url = URL.createObjectURL(new Blob([data], { type: /\.html$/.test(name) ? 'text/html' : 'text/plain' }));
+      var a = document.createElement('a'); a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      return Promise.resolve({ status: 'saved' });
+    });
+  }
+  function save(name, data) {
+    if (!saver) return;
+    saver(name, data).then(function (r) { if (!r || r.status === 'saved') toast('Saqlandi'); }, function (err) {
+      var c = err && err.code;
+      if (c === 'declined') return;
+      if (c === 'rate_limited') { toast('Biroz kutib, qayta urinib ko‘ring'); return; }
+      if (c === 'rejected_extension' || c === 'extension_not_enabled') { toast('Bu oynada bunday faylni saqlab bo‘lmaydi'); return; }
+      if (c === 'bad_request' || c === 'too_large' || c === 'transform_error') { toast('Faylni saqlab bo‘lmadi'); return; }
+      disableSaving(); toast('Bu oynada fayl saqlab bo‘lmaydi — koddan nusxa oling');
+    });
+  }
+  $('saveHeard').addEventListener('click', function () {
+    var s = heard.value.trim();
+    if (!s) { toast('Saqlash uchun matn yo‘q'); return; }
+    save('sado-matn.txt', s + '\n');
+  });
+  $('saveDemo').addEventListener('click', function () { save('sado-namuna.html', demoHtml()); });
+
+  /* ---------- Ishga tushirish ---------- */
+  ta.value = store.get('text', SAMPLES[TAGS[lang] ? lang : 'en'] || SAMPLES.uz);
+  heard.value = store.get('heard', '');
+  onTextInput(); paintLang(); paintStt(); buildVoiceSelect();
+  var wantTab = store.get('tab', 'tts');
+  showTab(wantTab === 'stt' || wantTab === 'dev' ? wantTab : 'tts');
+
+  refreshVoices().then(function () { voicesChecked = true; buildVoiceSelect(); });
+  var ss = window.speechSynthesis;
+  if (ss) {
+    if (ss.addEventListener) ss.addEventListener('voiceschanged', refreshVoices); else ss.onvoiceschanged = refreshVoices;
+    setTimeout(refreshVoices, 1200); setTimeout(refreshVoices, 4000);     // Edge onlayn ovozlarni kech yuklaydi
+  }
+  window.addEventListener('pagehide', function () { Sado.stop(); if (stopFn) stopFn(); });
+})();
+</script>
+</body>
+</html>
